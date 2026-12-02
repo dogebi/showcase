@@ -244,9 +244,47 @@
   .asset-text small { color:#9fdcbb; font-size:12px; }
   .asset-cta { flex:none; background:#63e6a4; color:#0e2c1e; font-weight:800; font-size:14px; padding:9px 16px; border-radius:9px; box-shadow: 0 3px 0 #1e9e5f; }
   @media (max-width:640px){ .asset-strip{gap:10px;padding:12px 14px;margin:12px 0 14px} .asset-text strong{font-size:14px} .asset-text small{display:none} .asset-cta{font-size:13px;padding:8px 12px} }
+
+  .showcase-deck{display:none}
+  body.deck-home{margin:0;background:#141a22;color:#f4f2e9}
+  .deck-home>.wrap,.deck-home>.to-top{display:none!important}
+  .deck-home .showcase-deck{display:grid;min-height:100svh;grid-template-rows:auto 1fr auto}
+  .sc-nav,.sc-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:14px max(4vw,16px);border-bottom:1px solid #3d4b58}
+  .sc-nav{justify-content:space-between}.sc-controls{border-bottom:0;border-top:1px solid #3d4b58}
+  .sc-nav strong{font-size:16px}.sc-nav a,.sc-slide a{color:#8de0c9}
+  .sc-slide{width:min(1350px,100%);margin:auto;padding:clamp(32px,6vw,92px) max(4vw,16px);display:grid;grid-template-columns:1.1fr minmax(0,.9fr);align-items:center;gap:clamp(20px,5vw,70px)}
+  .sc-slide:focus{outline:none}.sc-copy{min-width:0}
+  .sc-kicker{color:#8de0c9;margin:0 0 16px}.sc-title{font-size:clamp(38px,7vw,104px);line-height:1.1;letter-spacing:-.05em;margin:0 0 22px;overflow-wrap:anywhere;color:#f4f2e9}
+  .sc-desc{font-size:clamp(16px,1.8vw,24px);color:#b8c5d2;max-width:40em;margin:0 0 20px}
+  .sc-title span{display:inline-block;animation:sc-letter .55s both}
+  .sc-media{margin:0;min-width:0}.sc-media img{display:block;width:100%;max-height:430px;aspect-ratio:16/10;object-fit:cover;border:1px solid #3d4b58;border-radius:10px}
+  .sc-media figcaption{margin-top:8px;color:#aebdca;font-size:13px}
+  .sc-actions,.sc-steps,.sc-recap{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .sc-recap{flex-direction:column;align-items:stretch}
+  .sc-controls button,.sc-recap button{color:#f4f2e9;background:#22313d;border:1px solid #455765;border-radius:6px;padding:7px 10px;font:inherit;cursor:pointer}
+  .sc-controls button[aria-current],.sc-controls button[aria-pressed=true]{color:#8de0c9;border-color:#8de0c9}
+  .sc-controls button:disabled{opacity:.4;cursor:default}.sc-count{color:#b8c5d2;margin-right:auto;font-variant-numeric:tabular-nums}
+  .sc-motion-0{animation:sc-fade .45s both}.sc-motion-1{animation:sc-wipe .48s both}.sc-motion-2{animation:sc-rise .48s both}
+  @keyframes sc-fade{from{opacity:0}to{opacity:1}}@keyframes sc-wipe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}@keyframes sc-rise{from{opacity:.2;transform:translateY(16px)}to{opacity:1;transform:none}}
+  @keyframes sc-letter{from{opacity:0;filter:blur(8px);transform:translateY(8px)}to{opacity:1;filter:none;transform:none}}
+  @media(max-width:680px){.sc-slide{grid-template-columns:1fr;gap:18px}.sc-media img{max-height:240px}.sc-controls{gap:5px}.sc-controls button{padding:7px}}
+  @media(prefers-reduced-motion:reduce){.sc-slide,.sc-title span{animation:none!important}}
 </style>
 </head>
 <body>
+
+<div class="showcase-deck">
+  <header class="sc-nav"><strong>북유모 · GitHub</strong><a href="?view=catalog">전체 저장소 · 검색 및 필터 →</a></header>
+  <main class="sc-slide" id="sc-slide" aria-labelledby="sc-title"></main>
+  <footer class="sc-controls">
+    <button id="sc-prev" aria-label="이전 슬라이드" type="button">←</button>
+    <nav class="sc-steps" id="sc-steps" aria-label="슬라이드 선택"></nav>
+    <button id="sc-next" aria-label="다음 슬라이드" type="button">→</button>
+    <span class="sc-count" id="sc-count" aria-live="polite"></span>
+    <button id="sc-play" aria-pressed="false" type="button">자동 재생</button>
+    <button id="sc-full" type="button">전체 화면</button>
+  </footer>
+</div>
 <div class="wrap">
   <header class="hero">
     <canvas class="fx-canvas" aria-hidden="true"></canvas>
@@ -617,6 +655,92 @@ render();
   }
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(start);
   else start();
+})();
+</script>
+
+<script>
+// 기존 저장소 데이터에서 발표 화면을 구성하고 전체 목록으로 연결한다.
+(() => {
+  if (new URLSearchParams(location.search).get('view') === 'catalog') {
+    const anchor = document.createElement('a');
+    anchor.href = './'; anchor.textContent = '발표로 돌아가기 →';
+    document.querySelector('.wrap footer').prepend(anchor);
+    return;
+  }
+  const projects = ['붐 크리터스', '프리즘 커런츠'].map(name => REPOS.find(repo => repo.name === name)).filter(Boolean);
+  const pages = [
+    { title:'대표 저장소', kicker:'북유모 프로젝트', desc:'원작, 포크·한글화, 실험 프로젝트를 한곳에서 둘러보세요.', img:'1-hero-scene.png', label:'쇼케이스 대표 이미지', href:'?view=catalog', action:'전체 저장소 보기' },
+    ...projects.map(project => ({ title:project.name, kicker:project.type === 'original' ? '원작 프로젝트' : '포크·한글화', desc:project.desc, img:project.screenshot, label:project.category, href:project.repo, action:'저장소 보기', demo:project.live })),
+    { title:'게임 에셋 도서관', kicker:'리소스 탐색', desc:'게임 에셋을 검색하고 필터로 좁혀 미리 볼 수 있습니다.', href:'https://dogebi.github.io/game-asset-catalog/', action:'에셋 도서관 열기' },
+    { title:'다음 프로젝트 찾기', kicker:'쇼케이스 둘러보기', desc:REPOS.length+'개 공개 저장소에서 이름과 카테고리로 원하는 프로젝트를 찾으세요.', href:'?view=catalog', action:'검색 가능한 전체 목록 열기', recap:true },
+  ];
+  const $ = id => document.getElementById(id);
+  const canvas = $('sc-slide'), steps = $('sc-steps'), play = $('sc-play');
+  let current = 0, timer = null;
+  function element(tag, cls, value) {
+    const out = document.createElement(tag);
+    if (cls) out.className = cls;
+    if (value) out.textContent = value;
+    return out;
+  }
+  function link(url,label) {
+    const a=element('a','',label+' →');a.href=url;return a;
+  }
+  function navigate(index) { stop(); show(index); }
+  function stop() {
+    clearInterval(timer); timer=null;play.textContent='자동 재생';play.setAttribute('aria-pressed','false');
+  }
+  function show(index) {
+    current=Math.max(0,Math.min(pages.length-1,index));
+    const page=pages[current], copy=element('div','sc-copy'), title=element('h1','sc-title');
+    title.id='sc-title';title.setAttribute('aria-label',page.title);
+    [...page.title].forEach((char,i)=>{
+      const span=element('span','',char===' '?' ':char);
+      span.setAttribute('aria-hidden','true');span.style.animationDelay=i*35+'ms';title.append(span);
+    });
+    const actions=element('div','sc-actions');
+    if(page.href)actions.append(link(page.href,page.action));
+    if(page.demo)actions.append(link(page.demo,'라이브 데모'));
+    copy.append(element('p','sc-kicker',page.kicker),title,element('p','sc-desc',page.desc),actions);
+    canvas.replaceChildren(copy);
+    canvas.className='sc-slide sc-motion-'+current%4;
+    if(page.img){
+      const fig=element('figure','sc-media'), img=element('img');
+      img.src=page.img;img.alt=page.title+' 미리보기';img.onerror=()=>fig.remove();
+      fig.append(img,element('figcaption','',page.label));canvas.append(fig);
+    }else if(page.recap){
+      const nav=element('nav','sc-recap');nav.setAttribute('aria-label','다시 보기');
+      pages.slice(0,-1).forEach((item,i)=>{const b=element('button','',item.title);b.type='button';b.onclick=()=>navigate(i);nav.append(b);});
+      canvas.append(nav);
+    }
+    [...steps.children].forEach((b,i)=>i===current?b.setAttribute('aria-current','step'):b.removeAttribute('aria-current'));
+    $('sc-prev').disabled=current===0;$('sc-next').disabled=current===pages.length-1;
+    $('sc-count').textContent=(current+1)+' / '+pages.length;
+  }
+  pages.forEach((page,i)=>{
+    const b=element('button','',String(i+1).padStart(2,'0'));b.type='button';b.setAttribute('aria-label',page.title);
+    b.onclick=()=>navigate(i);steps.append(b);
+  });
+  $('sc-prev').onclick=()=>navigate(current-1);$('sc-next').onclick=()=>navigate(current+1);
+  play.onclick=()=>{
+    if(timer){stop();return;}
+    if(current===pages.length-1)show(0);
+    timer=setInterval(()=>{if(current===pages.length-1)stop();else show(current+1);},7000);
+    play.textContent='일시 정지';play.setAttribute('aria-pressed','true');
+  };
+  $('sc-full').hidden=!document.fullscreenEnabled;
+  $('sc-full').onclick=()=>{
+    const action=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();
+    action?.catch(()=>{});
+  };
+  document.addEventListener('keydown',e=>{
+    if(e.altKey||e.ctrlKey||e.metaKey)return;
+    if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();navigate(current+(e.key==='ArrowLeft'?-1:1));}
+    else if(e.key.toLowerCase()==='p')play.click();
+    else if(e.key.toLowerCase()==='f'&&!$('sc-full').hidden)$('sc-full').click();
+  });
+  document.body.classList.add('deck-home');
+  show(0);
 })();
 </script>
 </body>
