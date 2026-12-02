@@ -254,6 +254,14 @@
   .sc-nav strong{font-size:16px}.sc-nav a,.sc-slide a{color:#8de0c9}
   .sc-slide{width:min(1350px,100%);margin:auto;padding:clamp(32px,6vw,92px) max(4vw,16px);display:grid;grid-template-columns:1.1fr minmax(0,.9fr);align-items:center;gap:clamp(20px,5vw,70px)}
   .sc-slide:focus{outline:none}.sc-copy{min-width:0}
+  .sc-meta{color:#b8c5d2;font-size:14px;margin:0 0 14px}
+  .sc-jump{width:min(620px,calc(100% - 24px));max-height:85vh;background:#1b2530;color:#f4f2e9;border:1px solid #455765;border-radius:10px;padding:18px}
+  .sc-jump::backdrop{background:#0009}
+  .sc-jump-header{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+  .sc-jump input{display:block;width:100%;padding:9px 12px;background:#111820;color:inherit;border:1px solid #536677;border-radius:5px;font:inherit}
+  .sc-jump-list{display:grid;gap:4px;margin:12px 0 0;max-height:52vh;overflow:auto}
+  .sc-jump button{background:#22313d;color:inherit;border:1px solid #455765;border-radius:5px;padding:6px 10px;cursor:pointer;text-align:left;font:inherit}
+  .sc-step-label{font-size:13px}
   .sc-kicker{color:#8de0c9;margin:0 0 16px}.sc-title{font-size:clamp(38px,7vw,104px);line-height:1.1;letter-spacing:-.05em;margin:0 0 22px;overflow-wrap:anywhere;color:#f4f2e9}
   .sc-desc{font-size:clamp(16px,1.8vw,24px);color:#b8c5d2;max-width:40em;margin:0 0 20px}
   .sc-title span{display:inline-block;animation:sc-letter .55s both}
@@ -281,9 +289,16 @@
     <nav class="sc-steps" id="sc-steps" aria-label="슬라이드 선택"></nav>
     <button id="sc-next" aria-label="다음 슬라이드" type="button">→</button>
     <span class="sc-count" id="sc-count" aria-live="polite"></span>
+    <button id="sc-find" type="button">슬라이드 찾기</button>
     <button id="sc-play" aria-pressed="false" type="button">자동 재생</button>
     <button id="sc-full" type="button">전체 화면</button>
   </footer>
+  <dialog class="sc-jump" id="sc-jump" aria-labelledby="sc-jump-title">
+    <div class="sc-jump-header"><strong id="sc-jump-title">슬라이드 찾기</strong><button id="sc-jump-close" type="button">닫기</button></div>
+    <input id="sc-query" type="search" aria-label="슬라이드 검색" placeholder="번호, 프로젝트, 카테고리 검색">
+    <p id="sc-jump-count" aria-live="polite"></p>
+    <div id="sc-jump-list" class="sc-jump-list"></div>
+  </dialog>
 </div>
 <div class="wrap">
   <header class="hero">
@@ -667,16 +682,51 @@ render();
     document.querySelector('.wrap footer').prepend(anchor);
     return;
   }
-  const projects = ['붐 크리터스', '프리즘 커런츠'].map(name => REPOS.find(repo => repo.name === name)).filter(Boolean);
+  const groups = [
+    {label:'원작', projects:REPOS.filter(repo => repo.featured && repo.type === 'original')},
+    {label:'포크·한글화', projects:REPOS.filter(repo => repo.featured && repo.type !== 'original')},
+    {label:'실험', projects:REPOS.filter(repo => !repo.featured)},
+  ];
+  const projectPages = groups.flatMap(group => group.projects.map(project => ({
+    title:project.name, kicker:group.label, desc:project.desc, img:project.screenshot,
+    label:project.category, meta:[kindOf(project),project.category,project.date].filter(Boolean).join(' · '),
+    href:project.repo, action:'저장소 보기', demo:project.live
+  })));
   const pages = [
     { title:'대표 저장소', kicker:'북유모 프로젝트', desc:'원작, 포크·한글화, 실험 프로젝트를 한곳에서 둘러보세요.', img:'1-hero-scene.png', label:'쇼케이스 대표 이미지', href:'?view=catalog', action:'전체 저장소 보기' },
-    ...projects.map(project => ({ title:project.name, kicker:project.type === 'original' ? '원작 프로젝트' : '포크·한글화', desc:project.desc, img:project.screenshot, label:project.category, href:project.repo, action:'저장소 보기', demo:project.live })),
+    ...projectPages,
     { title:'게임 에셋 도서관', kicker:'리소스 탐색', desc:'게임 에셋을 검색하고 필터로 좁혀 미리 볼 수 있습니다.', href:'https://dogebi.github.io/game-asset-catalog/', action:'에셋 도서관 열기' },
     { title:'다음 프로젝트 찾기', kicker:'쇼케이스 둘러보기', desc:REPOS.length+'개 공개 저장소에서 이름과 카테고리로 원하는 프로젝트를 찾으세요.', href:'?view=catalog', action:'검색 가능한 전체 목록 열기', recap:true },
   ];
   const $ = id => document.getElementById(id);
   const canvas = $('sc-slide'), steps = $('sc-steps'), play = $('sc-play');
+  const jump=$('sc-jump'), query=$('sc-query'), jumpList=$('sc-jump-list');
+  let offset=1;
+  const chapters=[{label:'표지',start:0}];
+  for(const group of groups){
+    if(group.projects.length)chapters.push({label:group.label,start:offset});
+    offset+=group.projects.length;
+  }
+  chapters.push({label:'에셋',start:pages.length-2},{label:'회고',start:pages.length-1});
   let current = 0, timer = null;
+  function renderJump() {
+    const keyword=query.value.trim().toLocaleLowerCase();
+    const results=pages.map((item,i)=>({item,i})).filter(({item,i})=>
+      !keyword || String(i+1)===keyword || [item.title,item.kicker,item.meta,item.desc].join(' ').toLocaleLowerCase().includes(keyword)
+    );
+    $('sc-jump-count').textContent=results.length+'장';
+    const fragment=document.createDocumentFragment();
+    for(const {item,i} of results){
+      const button=element('button','',(i+1)+' · '+item.title+' / '+item.kicker);
+      button.type='button';
+      button.onclick=()=>{jump.close();navigate(i);};
+      fragment.append(button);
+    }
+    jumpList.replaceChildren(fragment);
+  }
+  function openJump(){
+    stop();query.value='';renderJump();jump.showModal();query.focus();
+  }
   function element(tag, cls, value) {
     const out = document.createElement(tag);
     if (cls) out.className = cls;
@@ -701,7 +751,10 @@ render();
     const actions=element('div','sc-actions');
     if(page.href)actions.append(link(page.href,page.action));
     if(page.demo)actions.append(link(page.demo,'라이브 데모'));
-    copy.append(element('p','sc-kicker',page.kicker),title,element('p','sc-desc',page.desc),actions);
+    copy.append(element('p','sc-kicker',page.kicker),title);
+    if(page.meta)copy.append(element('p','sc-meta',page.meta));
+    if(page.desc)copy.append(element('p','sc-desc',page.desc));
+    copy.append(actions);
     canvas.replaceChildren(copy);
     canvas.className='sc-slide sc-motion-'+current%4;
     if(page.img){
@@ -710,16 +763,24 @@ render();
       fig.append(img,element('figcaption','',page.label));canvas.append(fig);
     }else if(page.recap){
       const nav=element('nav','sc-recap');nav.setAttribute('aria-label','다시 보기');
-      pages.slice(0,-1).forEach((item,i)=>{const b=element('button','',item.title);b.type='button';b.onclick=()=>navigate(i);nav.append(b);});
+      chapters.slice(0,-1).forEach(chapter=>{const b=element('button','',chapter.label);b.type='button';b.onclick=()=>navigate(chapter.start);nav.append(b);});
+      const find=element('button','','슬라이드 찾기');find.type='button';find.onclick=openJump;nav.append(find);
       canvas.append(nav);
     }
-    [...steps.children].forEach((b,i)=>i===current?b.setAttribute('aria-current','step'):b.removeAttribute('aria-current'));
+    const activeChapter=chapters.findLastIndex(chapter=>current>=chapter.start);
+    [...steps.children].forEach((b,i)=>i===activeChapter?b.setAttribute('aria-current','step'):b.removeAttribute('aria-current'));
     $('sc-prev').disabled=current===0;$('sc-next').disabled=current===pages.length-1;
     $('sc-count').textContent=(current+1)+' / '+pages.length;
   }
-  pages.forEach((page,i)=>{
-    const b=element('button','',String(i+1).padStart(2,'0'));b.type='button';b.setAttribute('aria-label',page.title);
-    b.onclick=()=>navigate(i);steps.append(b);
+  chapters.forEach(chapter=>{
+    const b=element('button','sc-step-label',chapter.label);b.type='button';
+    b.onclick=()=>navigate(chapter.start);steps.append(b);
+  });
+  $('sc-find').onclick=openJump;
+  $('sc-jump-close').onclick=()=>jump.close();
+  query.oninput=renderJump;
+  query.addEventListener('keydown',e=>{
+    if(e.key==='Enter'){e.preventDefault();jumpList.querySelector('button')?.click();}
   });
   $('sc-prev').onclick=()=>navigate(current-1);$('sc-next').onclick=()=>navigate(current+1);
   play.onclick=()=>{
@@ -734,7 +795,7 @@ render();
     action?.catch(()=>{});
   };
   document.addEventListener('keydown',e=>{
-    if(e.altKey||e.ctrlKey||e.metaKey)return;
+    if(jump.open||e.altKey||e.ctrlKey||e.metaKey)return;
     if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();navigate(current+(e.key==='ArrowLeft'?-1:1));}
     else if(e.key.toLowerCase()==='p')play.click();
     else if(e.key.toLowerCase()==='f'&&!$('sc-full').hidden)$('sc-full').click();
